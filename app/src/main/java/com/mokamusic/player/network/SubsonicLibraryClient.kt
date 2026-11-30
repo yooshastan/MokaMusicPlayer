@@ -299,13 +299,19 @@ class SubsonicLibraryClient(
                 return response
             } catch (e: SubsonicHttpException) {
                 if (attempt == 0 && (e.statusCode == 429 || e.statusCode in 500..599)) {
+                    connection?.disconnect()
+                    connection = null
                     Thread.sleep(350)
                     continue
                 }
                 throw e
             } catch (e: IOException) {
+                // A policy refusal or certificate error is not a transient reconnect.
+                if (e is PrivateVpnRouteUnavailableException || e is javax.net.ssl.SSLException) throw e
                 // Covers Tailscale reconnects, transient socket failures and read timeouts.
                 if (attempt == 0) {
+                    connection?.disconnect()
+                    connection = null
                     Thread.sleep(350)
                     continue
                 }
