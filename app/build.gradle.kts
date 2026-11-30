@@ -35,8 +35,8 @@ android {
         applicationId = "com.mokamusic.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 44
-        versionName = "4.0.0-beta06.4-yscore-preview"
+        versionCode = 45
+        versionName = "4.0.0-beta06.4-standalone-preview"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
