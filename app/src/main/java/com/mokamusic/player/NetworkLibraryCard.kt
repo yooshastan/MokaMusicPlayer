@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mokamusic.player.network.LocalNetworkTiming
 import com.mokamusic.player.network.NetworkAlbum
 import com.mokamusic.player.network.NetworkSong
 import com.mokamusic.player.network.NetworkStreamQuality
@@ -111,6 +112,8 @@ internal class NetworkLibraryState(
     // Mixed shuffle is independent of the library browsing/paging spinner.
     var mixedShuffleBusy by mutableStateOf(false)
     var mixedShuffleStatus by mutableStateOf<String?>(null)
+    var connectionTiming by mutableStateOf<String?>(null)
+        private set
     var streamCheckBusy by mutableStateOf(false)
         private set
     var streamCheckStatus by mutableStateOf<String?>(null)
@@ -187,6 +190,7 @@ internal class NetworkLibraryState(
         if (busy) return
         busy = true
         status = "Connecting…"
+        connectionTiming = null
         try {
             val target = server.trim().trimEnd('/')
             val account = username.trim()
@@ -211,10 +215,14 @@ internal class NetworkLibraryState(
             }.apply {
                 streamQuality = this@NetworkLibraryState.streamQuality
             }
-            val first = withContext(Dispatchers.IO) {
+            val (first, timing) = withContext(Dispatchers.IO) {
+                val start = android.os.SystemClock.elapsedRealtime()
                 candidate.ping()
-                candidate.albums(offset = 0, size = PAGE_SIZE)
+                val pingEnd = android.os.SystemClock.elapsedRealtime()
+                val page = candidate.albums(offset = 0, size = PAGE_SIZE)
+                page to LocalNetworkTiming.catalog(start, pingEnd, android.os.SystemClock.elapsedRealtime())
             }
+            connectionTiming = timing
             client = candidate
             albums = first.distinctBy { it.id }
             selectedAlbum = null
@@ -288,9 +296,13 @@ internal class NetworkLibraryState(
                     if (client === active) streamCheckStatus = "No server tracks found to test."
                     return@launch
                 }
-                val result = withContext(Dispatchers.IO) { active.checkStream(song.id, song.mimeType) }
+                val (result, timing) = withContext(Dispatchers.IO) {
+                    val start = android.os.SystemClock.elapsedRealtime()
+                    val probe = active.checkStream(song.id, song.mimeType)
+                    probe to LocalNetworkTiming.label("Stream check", start, android.os.SystemClock.elapsedRealtime())
+                }
                 if (client === active) {
-                    streamCheckStatus = result.message +
+                    streamCheckStatus = result.message + " · $timing." +
                         if (result.playable) " Try playing a song in Moka."
                         else " Check Navidrome file permissions and proxy settings."
                 }
@@ -610,6 +622,7 @@ internal class NetworkLibraryState(
     fun disconnect() {
         autoReconnectAttempted = true
         client = null
+        connectionTiming = null
         password = ""
         streamCheckStatus = null
         playbackStatus = null
