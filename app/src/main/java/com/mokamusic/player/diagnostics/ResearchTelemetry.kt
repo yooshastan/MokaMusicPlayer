@@ -14,10 +14,15 @@ import java.util.concurrent.TimeUnit
  * No networking, IPC, URLs, media IDs, raw logs, permissions or playback control.
  */
 internal class ResearchTelemetry(context: Context) {
-    private val executor = ThreadPoolExecutor(
-        1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue<Runnable>(32),
-        ThreadPoolExecutor.DiscardPolicy()
-    )
+    companion object {
+        // Serialize successive PlaybackService lifetimes so a draining old writer
+        // cannot append to the next session's file. Idle worker expires.
+        private val executor = ThreadPoolExecutor(
+            1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(32),
+            ThreadPoolExecutor.DiscardPolicy()
+        ).apply { allowCoreThreadTimeOut(true) }
+    }
+    @Volatile private var closed = false
     @Volatile private var enabled = false
     private var output: File? = null // worker only
     private var session = "" // worker only
@@ -37,10 +42,10 @@ internal class ResearchTelemetry(context: Context) {
         enqueue {
             val dir = app.noBackupFilesDir
             val marker = File(dir, "ys-research.enabled")
-            if (!BuildConfig.DEBUG || !BuildConfig.YS_RESEARCH || !marker.isFile) return@enqueue
+            if (closed || !BuildConfig.DEBUG || !BuildConfig.YS_RESEARCH || !marker.isFile) return@enqueue
             session = UUID.randomUUID().toString()
             output = File(dir, "ys-research.jsonl").also { it.writeText("") }
-            enabled = true
+            enabled = !closed
         }
     }
     private fun enqueue(work: () -> Unit) {
@@ -50,13 +55,13 @@ internal class ResearchTelemetry(context: Context) {
         } }
     }
     fun observe(buffering: Boolean, completed: Boolean, now: Long) {
-        if (enabled) tracker.observe(buffering, completed, now)
+        if (enabled && !closed) tracker.observe(buffering, completed, now)
     }
     fun cancel(now: Long) { if (enabled) tracker.cancel(now) }
     fun close(now: Long) {
         cancel(now)
+        closed = true
         enabled = false
-        // Drain already accepted work asynchronously; never wait on playback teardown.
-        executor.shutdown()
+        // Drain previously accepted work in FIFO order; the shared idle worker expires.
     }
 }
