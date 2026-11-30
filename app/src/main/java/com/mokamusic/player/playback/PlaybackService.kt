@@ -77,9 +77,11 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 CoreRecentBuffering.observe(player.playbackState == Player.STATE_BUFFERING && player.playWhenReady,
-                    android.os.SystemClock.elapsedRealtime())
+                    android.os.SystemClock.elapsedRealtime(),
+                    completed = player.playbackState == Player.STATE_READY && player.playWhenReady && player.playerError == null)
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                CoreRecentBuffering.cancelPending()
                 val extras = mediaItem?.mediaMetadata?.extras
                 AudioPathMonitor.setSource(
                     sampleRateHz = extras?.getInt(AudioPathMonitor.EXTRA_SAMPLE_RATE_HZ, 0)?.takeIf { it > 0 },
