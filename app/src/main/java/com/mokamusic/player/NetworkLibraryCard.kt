@@ -27,7 +27,6 @@ import com.mokamusic.player.network.NetworkSong
 import com.mokamusic.player.network.NetworkStreamQuality
 import com.mokamusic.player.network.PrivateVpnNetworkGate
 import com.mokamusic.player.network.PrivateVpnServerRules
-import com.mokamusic.player.network.PrivateNavidromeTcpProbe
 import com.mokamusic.player.network.SubsonicLibraryClient
 import com.mokamusic.player.network.SubsonicHttpException
 import java.io.IOException
@@ -116,10 +115,6 @@ internal class NetworkLibraryState(
         private set
     var streamCheckStatus by mutableStateOf<String?>(null)
         private set
-    var tcpProbeBusy by mutableStateOf(false)
-        private set
-    var tcpProbeStatus by mutableStateOf<String?>(null)
-        private set
     var playbackStatus by mutableStateOf<String?>(null)
     var status by mutableStateOf<String?>(null)
         private set
@@ -157,7 +152,6 @@ internal class NetworkLibraryState(
     fun updateServer(value: String) {
         server = value
         prefs.edit().putString("server_url", value).apply()
-        tcpProbeStatus = null
     }
 
     fun updateUsername(value: String) {
@@ -176,32 +170,6 @@ internal class NetworkLibraryState(
         rememberLogin = value
         prefs.edit().putBoolean("remember_login", value).apply()
         if (!value) clearSavedLogin()
-    }
-
-    /**
-     * One diagnostic TCP handshake from Moka's real UID, no Subsonic login,
-     * HTTP bytes, token, playback or VPN-gate bypass. Wonhee counters must
-     * independently verify the observed route and rejection behavior.
-     */
-    fun probePrivateHomeTcpOnce() {
-        if (tcpProbeBusy) return
-        tcpProbeBusy = true
-        tcpProbeStatus = "Testing credential-free TCP handshake…"
-        val target = server
-        appScope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    PrivateNavidromeTcpProbe.runOnce(appContext, target)
-                }
-                tcpProbeStatus = result.description
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                throw cancel
-            } catch (error: Exception) {
-                tcpProbeStatus = PrivateNavidromeTcpProbe.Result.TCP_ERROR.description
-            } finally {
-                tcpProbeBusy = false
-            }
-        }
     }
 
     fun onScreenOpened() {
@@ -270,7 +238,7 @@ internal class NetworkLibraryState(
             updateServer(target)
             updateUsername(account)
             val saved = if (rememberLogin) {
-                runCatching {
+                try {
                     withContext(Dispatchers.IO) {
                         credentialStore.save(
                             com.mokamusic.player.network.SavedNetworkLogin(target, account, secret)
@@ -278,7 +246,12 @@ internal class NetworkLibraryState(
                     }
                     prefs.edit().putString("saved_server_url", target)
                         .putString("saved_username", account).apply()
-                }.isSuccess
+                    true
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    false
+                }
             } else false
             password = ""
             val message = if (first.isEmpty()) "Connected, but the server returned no albums."
@@ -312,7 +285,7 @@ internal class NetworkLibraryState(
                     ?: genreSongs.firstOrNull() ?: searchedTracks.firstOrNull()
                     ?: withContext(Dispatchers.IO) { active.randomSongs(1).firstOrNull() }
                 if (song == null) {
-                    streamCheckStatus = "No server tracks found to test."
+                    if (client === active) streamCheckStatus = "No server tracks found to test."
                     return@launch
                 }
                 val result = withContext(Dispatchers.IO) { active.checkStream(song.id, song.mimeType) }
@@ -639,7 +612,6 @@ internal class NetworkLibraryState(
         client = null
         password = ""
         streamCheckStatus = null
-        tcpProbeStatus = null
         playbackStatus = null
         selectedAlbum = null
         albums = emptyList()
