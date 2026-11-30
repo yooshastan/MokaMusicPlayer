@@ -20,10 +20,10 @@ internal object PrivateVpnNetworkGate {
     @Throws(IOException::class)
     fun requireVpnNetwork(context: Context, host: String): Network {
         val destination = PrivateVpnServerRules.privateNumericAddress(host)
-            ?: throw IOException("Private HTTP requires a numeric private IPv4 or ULA IPv6 address")
+            ?: throw PrivateVpnRouteUnavailableException("Private HTTP requires a numeric private IPv4 or ULA IPv6 address")
         val manager = context.applicationContext
             .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: throw IOException("Android VPN network unavailable")
+            ?: throw PrivateVpnRouteUnavailableException("Android VPN network unavailable")
         // Prefer the most-specific VPN route. A full-tunnel default also
         // matches 10.0.0.169, but must not win over a /24 Home VPN route.
         val candidates = manager.allNetworks.mapNotNull { network ->
@@ -36,12 +36,12 @@ internal object PrivateVpnNetworkGate {
                 ?.maxOfOrNull { it.destination.prefixLength } ?: return@mapNotNull null
             network to best
         }
-        val longest = candidates.maxOfOrNull { it.second } ?: throw IOException(
+        val longest = candidates.maxOfOrNull { it.second } ?: throw PrivateVpnRouteUnavailableException(
             "No Android-recognized VPN route to the private Navidrome endpoint; " +
                     "kernel-only routing is not sufficient for Moka's fail-closed HTTP mode")
         val winners = candidates.filter { it.second == longest }
         if (winners.size != 1) {
-            throw IOException("Ambiguous private Navidrome VPN route; refusing HTTP fallback")
+            throw PrivateVpnRouteUnavailableException("Ambiguous private Navidrome VPN route; refusing HTTP fallback")
         }
         return winners.single().first
     }
@@ -49,7 +49,7 @@ internal object PrivateVpnNetworkGate {
     @Throws(IOException::class)
     fun requireVpnNetwork(context: Context, uri: Uri): Network {
         if (!PrivateVpnServerRules.isPrivateWireGuard(uri)) {
-            throw IOException("Private HTTP stream destination is not approved")
+            throw PrivateVpnRouteUnavailableException("Private HTTP stream destination is not approved")
         }
         return requireVpnNetwork(context, uri.host.orEmpty())
     }
@@ -57,7 +57,7 @@ internal object PrivateVpnNetworkGate {
     @Throws(IOException::class)
     fun openConnection(context: Context, url: URL): HttpURLConnection {
         if (!PrivateVpnServerRules.isPrivateWireGuard(url)) {
-            throw IOException("Private HTTP is restricted to the configured WireGuard endpoint")
+            throw PrivateVpnRouteUnavailableException("Private HTTP is restricted to the configured WireGuard endpoint")
         }
         return (requireVpnNetwork(context, url.host)
             .openConnection(url, Proxy.NO_PROXY) as HttpURLConnection).apply {
@@ -66,3 +66,6 @@ internal object PrivateVpnNetworkGate {
         }
     }
 }
+
+/** A deterministic policy refusal, not a transient socket failure. */
+internal class PrivateVpnRouteUnavailableException(message: String) : IOException(message)
