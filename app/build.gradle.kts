@@ -35,7 +35,7 @@ android {
         applicationId = "com.mokamusic.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 45
+        versionCode = 46
         versionName = "4.0.0-beta06.4-standalone-preview"
 
         ndk {
