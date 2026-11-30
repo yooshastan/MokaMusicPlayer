@@ -1599,9 +1599,9 @@ private fun MoreScreen(state: MokaUiState, viewModel: MokaViewModel) {
                             Text("Export diagnostics")
                         }
                         OutlinedButton(onClick = { exportCoreSnapshot.launch("moka-core.txt") }) {
-                            Text("Export YS Core snapshot")
+                            Text("Export local playback snapshot")
                         }
-                        Text("Playback state only; no song or server details.", style = MaterialTheme.typography.bodySmall)
+                        Text("Local playback timing only; no song or server details. No YS Core connection is used.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
