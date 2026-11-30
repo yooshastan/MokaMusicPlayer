@@ -35,6 +35,10 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
             state.status?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall)
             }
+            state.connectionTiming?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+                Text("Local request duration, not proof of routing or playback speed.", style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedTextField(
                 value = state.server, onValueChange = state::updateServer,
                 enabled = state.client == null && !state.busy, singleLine = true,
