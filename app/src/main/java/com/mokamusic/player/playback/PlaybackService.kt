@@ -73,7 +73,12 @@ class PlaybackService : MediaLibraryService() {
         val player = HiFiHybridPlayer(this, fallback)
         hybridPlayer = player
 
+        CoreRecentBuffering.reset()
         player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                CoreRecentBuffering.observe(player.playbackState == Player.STATE_BUFFERING && player.playWhenReady,
+                    android.os.SystemClock.elapsedRealtime())
+            }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val extras = mediaItem?.mediaMetadata?.extras
                 AudioPathMonitor.setSource(
@@ -123,6 +128,7 @@ class PlaybackService : MediaLibraryService() {
             player.release()
             release()
         }
+        CoreRecentBuffering.reset()
         hybridPlayer = null
         browserCallback?.close()
         browserCallback = null

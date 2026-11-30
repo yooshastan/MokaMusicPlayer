@@ -852,9 +852,11 @@ class MokaViewModel(application: Application) : AndroidViewModel(application) {
                 else -> "unknown"
             }
         }.getOrDefault("unknown")
-        return "schema=ys-core-app-v1\napp=moka\nwall_ms="+System.currentTimeMillis()+
-            "\nelapsed_ms="+android.os.SystemClock.elapsedRealtime()+
-            "\nplayback="+playback+"\n"
+        val now = android.os.SystemClock.elapsedRealtime()
+        val (start, end) = com.mokamusic.player.playback.CoreRecentBuffering.snapshot(now)
+        return "schema=ys-core-app-v2\napp=moka\nwall_ms="+System.currentTimeMillis()+
+            "\nelapsed_ms="+now+"\nplayback="+playback+
+            "\nlast_buffer_start_ms="+start+"\nlast_buffer_end_ms="+end+"\n"
     }
 
     fun buildDiagnostics(): String {
