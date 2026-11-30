@@ -39,6 +39,10 @@ class HiFiHybridPlayer(
     private val direct = DirectPcmEngine(appContext, this, manageAudioFocus = false)
     private val focus = MokaAudioFocusController(appContext, ::onSystemAudioFocusChanged)
     private val transition = PlaybackTransitionTrace()
+    internal fun setResearchAudioSink(sink: (com.mokamusic.player.diagnostics.ResearchAudioEvent, Long, Long) -> Unit) {
+        transition.researchSink = sink
+        direct.researchSink = sink
+    }
     private var focusSuspended = false
     private var resumeOnFocusGain = false
     private var focusDucked = false

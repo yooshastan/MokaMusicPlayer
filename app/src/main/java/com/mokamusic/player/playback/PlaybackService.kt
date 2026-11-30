@@ -21,6 +21,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.mokamusic.player.MainActivity
+import com.mokamusic.player.BuildConfig
+import com.mokamusic.player.diagnostics.ResearchTelemetry
 import com.mokamusic.player.audio.AudioPathMonitor
 import com.mokamusic.player.audio.MokaAudioOutputProvider
 
@@ -28,6 +30,7 @@ class PlaybackService : MediaLibraryService() {
     private var mediaSession: MediaLibrarySession? = null
     private var browserCallback: CarLibraryCallback? = null
     private var hybridPlayer: HiFiHybridPlayer? = null
+    private var research: ResearchTelemetry? = null
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -70,18 +73,26 @@ class PlaybackService : MediaLibraryService() {
         fallback.skipSilenceEnabled = false
         fallback.volume = 1f
 
+        if (BuildConfig.DEBUG && BuildConfig.YS_RESEARCH) {
+            research = ResearchTelemetry(this)
+        }
         val player = HiFiHybridPlayer(this, fallback)
+        val recorder = research
+        if (recorder != null) player.setResearchAudioSink(recorder::audioMetric)
         hybridPlayer = player
 
         CoreRecentBuffering.reset()
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
-                CoreRecentBuffering.observe(player.playbackState == Player.STATE_BUFFERING && player.playWhenReady,
-                    android.os.SystemClock.elapsedRealtime(),
-                    completed = player.playbackState == Player.STATE_READY && player.playWhenReady && player.playerError == null)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val buffering = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
+                val completed = player.playbackState == Player.STATE_READY && player.playWhenReady && player.playerError == null
+                CoreRecentBuffering.observe(buffering, now, completed = completed)
+                research?.observe(buffering, completed, now)
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 CoreRecentBuffering.cancelPending()
+                research?.cancel(android.os.SystemClock.elapsedRealtime())
                 val extras = mediaItem?.mediaMetadata?.extras
                 AudioPathMonitor.setSource(
                     sampleRateHz = extras?.getInt(AudioPathMonitor.EXTRA_SAMPLE_RATE_HZ, 0)?.takeIf { it > 0 },
@@ -125,6 +136,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onDestroy() {
+        research?.close(android.os.SystemClock.elapsedRealtime())
+        research = null
         runCatching { unregisterReceiver(noisyReceiver) }
         mediaSession?.run {
             player.release()

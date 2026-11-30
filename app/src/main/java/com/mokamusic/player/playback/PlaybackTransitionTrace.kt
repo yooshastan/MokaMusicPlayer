@@ -8,6 +8,7 @@ internal class PlaybackTransitionTrace {
     private var startedMs = -1L
     private var readyMs = -1L
     private var sequence = 0L
+    internal var researchSink: ((com.mokamusic.player.diagnostics.ResearchAudioEvent, Long, Long) -> Unit)? = null
 
     fun begin(reason: String, mediaId: String) {
         sequence++
@@ -20,13 +21,16 @@ internal class PlaybackTransitionTrace {
         if (startedMs < 0 || readyMs >= 0) return
         readyMs = SystemClock.elapsedRealtime()
         Log.i(TAG, "transition#$sequence ready engine=$engine elapsedMs=${readyMs - startedMs}")
+        researchSink?.let { sink -> runCatching { sink(com.mokamusic.player.diagnostics.ResearchAudioEvent.TRANSITION_READY, readyMs, readyMs - startedMs) } }
     }
 
     fun audible(engine: String) {
         if (startedMs < 0) return
-        val elapsed = SystemClock.elapsedRealtime() - startedMs
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = now - startedMs
         val afterReady = if (readyMs >= 0) elapsed - (readyMs - startedMs) else -1L
         Log.i(TAG, "transition#$sequence audio-start engine=$engine totalMs=$elapsed afterReadyMs=$afterReady")
+        researchSink?.let { sink -> runCatching { sink(com.mokamusic.player.diagnostics.ResearchAudioEvent.TRANSITION_AUDIO_START, now, elapsed) } }
         startedMs = -1L
         readyMs = -1L
     }
