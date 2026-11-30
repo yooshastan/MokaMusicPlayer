@@ -35,6 +35,7 @@ android {
         applicationId = "com.mokamusic.player"
         minSdk = 26
         targetSdk = 36
+        buildConfigField("boolean", "YS_RESEARCH", "false")
         versionCode = 46
         versionName = "4.0.0-beta06.4-standalone-preview"
 
@@ -55,6 +56,9 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("boolean", "YS_RESEARCH", (providers.gradleProperty("ysResearch").orNull == "true").toString())
+        }
         getByName("release") {
             isMinifyEnabled = false
             if (releaseSigningConfigured) {
@@ -65,6 +69,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     externalNativeBuild {
