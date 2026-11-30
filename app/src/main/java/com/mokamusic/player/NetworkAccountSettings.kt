@@ -37,7 +37,7 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
             }
             OutlinedTextField(
                 value = state.server, onValueChange = state::updateServer,
-                enabled = state.client == null, singleLine = true,
+                enabled = state.client == null && !state.busy, singleLine = true,
                 label = { Text("Navidrome server URL") },
                 placeholder = { Text("https://your-server or http://192.168.1.5:4533") },
                 modifier = Modifier.fillMaxWidth()
@@ -50,41 +50,21 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Check protected Navidrome route (offline)")
+                Text("Check protected Navidrome route (offline snapshot)")
             }
             routeCheck?.let { message ->
-                Text(message, style = MaterialTheme.typography.bodySmall)
-            }
-            Text(
-                "Wonhee RootLab diagnostics: this test sends ONE TCP handshake " +
-                    "from Moka itself to http://10.0.0.169:4533, without HTTP " +
-                    "data, authentication, or audio. It requires cellular with " +
-                    "Wi-Fi disconnected and Android Private DNS OFF. " +
-                    "Run it ONLY while Wonhee's exact-owned Moka dual-stack " +
-                    "guards, Home fallback, and UID selector are verified. " +
-                    "A successful connection does NOT establish no-fallback safety.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            OutlinedButton(
-                onClick = state::probePrivateHomeTcpOnce,
-                enabled = !state.tcpProbeBusy && state.server.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (state.tcpProbeBusy) "Testing TCP handshake…" else
-                    "Test Moka TCP route (no login)")
-            }
-            state.tcpProbeStatus?.let { message ->
-                Text(message, style = MaterialTheme.typography.bodySmall)
+                Text("$message Route availability may change; recheck before connecting.", style = MaterialTheme.typography.bodySmall)
             }
             OutlinedTextField(
                 value = state.username, onValueChange = state::updateUsername,
-                enabled = state.client == null, singleLine = true,
+                enabled = state.client == null && !state.busy, singleLine = true,
                 label = { Text("Navidrome username") },
                 modifier = Modifier.fillMaxWidth()
             )
             if (state.client == null) {
                 OutlinedTextField(
                     value = state.password, onValueChange = { state.password = it },
+                    enabled = !state.busy,
                     label = { Text("Password") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true, modifier = Modifier.fillMaxWidth()
@@ -95,6 +75,7 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
                         selected = state.streamQuality == option,
+                        enabled = !state.busy,
                         onClick = { state.updateStreamQuality(option) }
                     )
                     Text(option.label)
@@ -109,6 +90,7 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = state.rememberLogin,
+                    enabled = !state.busy,
                     onCheckedChange = state::updateRememberLogin
                 )
                 Text("Remember login securely on this device")
@@ -152,7 +134,7 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
                 "Wonhee mode: Moka currently requires an Android-recognized VPN route " +
                     "for private HTTP, not just a root-managed WireGuard interface. " +
                     "Enter " +
-                    "the server's numeric private IP:port (e.g. http://10.0.0.169:4533). " +
+                    "the server's numeric private IP:port (e.g. http://192.168.1.5:4533). " +
                     "Private HTTP accepts custom RFC1918 IPv4, Tailscale-range IPv4, " +
                     "and ULA IPv6 addresses only when Android exposes a unique VPN route; otherwise " +
                     "the connection is blocked without Wi-Fi/cellular fallback. " +
