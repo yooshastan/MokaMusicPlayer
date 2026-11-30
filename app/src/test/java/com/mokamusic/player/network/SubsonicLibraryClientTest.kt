@@ -351,4 +351,23 @@ class SubsonicLibraryClientTest {
         }
         assertTrue(client.searchSongs("   ").isEmpty())
     }
+    @Test fun vpnPolicyRefusalDoesNotRetry() {
+        var calls = 0
+        val client = SubsonicLibraryClient("http://10.77.0.1:4533", "u", "pw") {
+            calls++
+            throw PrivateVpnRouteUnavailableException("No approved VPN")
+        }
+        assertThrows(PrivateVpnRouteUnavailableException::class.java) { client.ping() }
+        assertEquals(1, calls)
+    }
+
+    @Test fun tlsFailureDoesNotRetry() {
+        var calls = 0
+        val client = SubsonicLibraryClient("https://music.example.org", "u", "pw") {
+            calls++
+            throw javax.net.ssl.SSLHandshakeException("Certificate rejected")
+        }
+        assertThrows(javax.net.ssl.SSLHandshakeException::class.java) { client.ping() }
+        assertEquals(1, calls)
+    }
 }
