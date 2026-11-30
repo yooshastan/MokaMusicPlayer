@@ -10,13 +10,14 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Owner-only research variant. Explicit local marker checked on worker at service start.
- * One bounded app-private no-backup JSONL file, overwritten for the next enabled service.
+ * Bounded rotating app-private no-backup JSONL segments.
  * No networking, IPC, URLs, media IDs, raw logs, permissions or playback control.
  */
 internal class ResearchTelemetry(context: Context) {
     companion object {
         // Serialize successive PlaybackService lifetimes so a draining old writer
         // cannot append to the next session's file. Idle worker expires.
+        private var activeWriter: ResearchTelemetry? = null // IO worker only
         private val executor = ThreadPoolExecutor(
             1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(32),
             ThreadPoolExecutor.DiscardPolicy()
@@ -27,20 +28,21 @@ internal class ResearchTelemetry(context: Context) {
     private var output: File? = null // worker only
     private var session = "" // worker only
     private var seq = 0L // IO worker only
-    private val submitted = java.util.concurrent.atomic.AtomicInteger()
     private val tracker = ResearchBuffering { event, now, duration ->
         record(event.wire, now, duration?.let { "duration_ms" }, duration)
     }
     private fun record(event: String, now: Long, metric: String?, value: Long?) {
         if (!enabled || closed || now < 0 || (value != null && value < 0)) return
-        // Lock-free admission cap, no blocking IO on either playback or audio worker.
-        while (true) {
-            val n = submitted.get()
-            if (n >= 256) return
-            if (submitted.compareAndSet(n, n + 1)) break
-        }
         enqueue {
-            val target = output ?: return@enqueue
+            if (activeWriter !== this) return@enqueue
+            var target = output ?: return@enqueue
+            if (!File(target.parentFile, "ys-research.enabled").isFile) { enabled = false; return@enqueue }
+            if (seq >= 256 || target.length() > 131072 - 512) {
+                target = ResearchRetention.rotate(requireNotNull(target.parentFile))
+                output = target
+                session = UUID.randomUUID().toString()
+                seq = 0
+            }
             val number = ++seq
             val extra = if (metric == null) "" else ",\"$metric\":$value"
             val line = "{\"schema\":1,\"app\":\"moka\",\"build\":${BuildConfig.VERSION_CODE},\"clock\":\"android_elapsed_ms\",\"session_id\":\"$session\",\"seq\":$number,\"elapsed_ms\":$now,\"event\":\"$event\"$extra}\n"
@@ -59,7 +61,9 @@ internal class ResearchTelemetry(context: Context) {
             val marker = File(dir, "ys-research.enabled")
             if (closed || !BuildConfig.DEBUG || !BuildConfig.YS_RESEARCH || !marker.isFile) return@enqueue
             session = UUID.randomUUID().toString()
-            output = File(dir, "ys-research.jsonl").also { it.writeText("") }
+            output = ResearchRetention.rotate(dir)
+            activeWriter?.enabled = false
+            activeWriter = this
             enabled = !closed
         }
     }
