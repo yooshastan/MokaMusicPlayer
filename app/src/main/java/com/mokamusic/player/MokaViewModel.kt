@@ -838,6 +838,25 @@ class MokaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Explicit user export, coarse snapshot only; no track, route, account or URL. */
+    fun buildCoreSnapshot(): String {
+        val playback = runCatching {
+            val c = controller
+            when {
+                c == null || !c.isConnected -> "unknown"
+                c.playerError != null -> "error"
+                c.playbackState == Player.STATE_BUFFERING && c.playWhenReady -> "buffering"
+                c.isPlaying -> "playing"
+                c.playbackState == Player.STATE_READY && !c.playWhenReady -> "paused"
+                c.playbackState == Player.STATE_IDLE || c.playbackState == Player.STATE_ENDED -> "idle"
+                else -> "unknown"
+            }
+        }.getOrDefault("unknown")
+        return "schema=ys-core-app-v1\napp=moka\nwall_ms="+System.currentTimeMillis()+
+            "\nelapsed_ms="+android.os.SystemClock.elapsedRealtime()+
+            "\nplayback="+playback+"\n"
+    }
+
     fun buildDiagnostics(): String {
         val app = getApplication<Application>()
         val state = _uiState.value
