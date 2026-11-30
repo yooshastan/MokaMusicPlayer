@@ -70,6 +70,8 @@ class DirectPcmEngine(
 
     enum class State { IDLE, PREPARING, READY, PLAYING, PAUSED, ENDED, ERROR }
 
+    @Volatile internal var researchSink: ((com.mokamusic.player.diagnostics.ResearchAudioEvent, Long, Long) -> Unit)? = null
+
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
     private val powerManager = appContext.getSystemService(PowerManager::class.java)
@@ -753,6 +755,7 @@ class DirectPcmEngine(
         if (count > lastUnderrunCount) {
             val previous = lastUnderrunCount
             lastUnderrunCount = count
+            researchSink?.let { sink -> runCatching { sink(com.mokamusic.player.diagnostics.ResearchAudioEvent.DIRECT_UNDERRUN, now, count.toLong() - previous.toLong()) } }
             if (now - lastUnderrunLogMs >= 500L) {
                 Log.w(
                     AUDIO_LOG_TAG,

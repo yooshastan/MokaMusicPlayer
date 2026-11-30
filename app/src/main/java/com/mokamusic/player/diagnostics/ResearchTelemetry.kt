@@ -26,15 +26,30 @@ internal class ResearchTelemetry(context: Context) {
     @Volatile private var enabled = false
     private var output: File? = null // worker only
     private var session = "" // worker only
-    private var seq = 0L // playback thread only
+    private var seq = 0L // IO worker only
+    private val submitted = java.util.concurrent.atomic.AtomicInteger()
     private val tracker = ResearchBuffering { event, now, duration ->
-        val number = ++seq
-        if (number <= 256 && enabled) enqueue {
+        record(event.wire, now, duration?.let { "duration_ms" }, duration)
+    }
+    private fun record(event: String, now: Long, metric: String?, value: Long?) {
+        if (!enabled || closed || now < 0 || (value != null && value < 0)) return
+        // Lock-free admission cap, no blocking IO on either playback or audio worker.
+        while (true) {
+            val n = submitted.get()
+            if (n >= 256) return
+            if (submitted.compareAndSet(n, n + 1)) break
+        }
+        enqueue {
             val target = output ?: return@enqueue
-            val metric = if (duration == null) "" else ",\"duration_ms\":$duration"
-            val line = "{\"schema\":1,\"app\":\"moka\",\"build\":${BuildConfig.VERSION_CODE},\"clock\":\"android_elapsed_ms\",\"session_id\":\"$session\",\"seq\":$number,\"elapsed_ms\":$now,\"event\":\"${event.wire}\"$metric}\n"
+            val number = ++seq
+            val extra = if (metric == null) "" else ",\"$metric\":$value"
+            val line = "{\"schema\":1,\"app\":\"moka\",\"build\":${BuildConfig.VERSION_CODE},\"clock\":\"android_elapsed_ms\",\"session_id\":\"$session\",\"seq\":$number,\"elapsed_ms\":$now,\"event\":\"$event\"$extra}\n"
             if (target.length() + line.length <= 131072) target.appendText(line, Charsets.US_ASCII)
         }
+    }
+    fun audioMetric(event: ResearchAudioEvent, now: Long, value: Long) {
+        if (!event.valid(now, value)) return
+        record(event.wire, now, event.metric, value)
     }
 
     init {

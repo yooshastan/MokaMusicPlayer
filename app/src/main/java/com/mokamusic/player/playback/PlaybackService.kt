@@ -73,13 +73,15 @@ class PlaybackService : MediaLibraryService() {
         fallback.skipSilenceEnabled = false
         fallback.volume = 1f
 
-        val player = HiFiHybridPlayer(this, fallback)
-        hybridPlayer = player
-
-        CoreRecentBuffering.reset()
         if (BuildConfig.DEBUG && BuildConfig.YS_RESEARCH) {
             research = ResearchTelemetry(this)
         }
+        val player = HiFiHybridPlayer(this, fallback)
+        val recorder = research
+        if (recorder != null) player.setResearchAudioSink(recorder::audioMetric)
+        hybridPlayer = player
+
+        CoreRecentBuffering.reset()
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 val now = android.os.SystemClock.elapsedRealtime()
