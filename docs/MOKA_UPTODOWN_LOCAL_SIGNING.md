@@ -27,14 +27,14 @@ If the repository already exists, run `git fetch origin` and `git switch feature
 
 Configure the existing signing key by the repository's ignored `keystore.properties` (see `app/build.gradle.kts`) or use the existing `MOKA_SIGNING_STORE_FILE`, `MOKA_SIGNING_STORE_PASSWORD`, `MOKA_SIGNING_KEY_ALIAS`, `MOKA_SIGNING_KEY_PASSWORD` environment variables. Never put secrets into a Git commit, log, chat, or command line.
 
-The current **4.0.0-beta06.4-standalone-preview** has versionCode 45. It is a **diagnostic preview**, not the final Wonhee bridge or an Uptodown-ready update.
+The current **4.0.0-beta06.4-standalone-preview** has versionCode 46. It is a **diagnostic preview**, not the final Wonhee bridge or an Uptodown-ready update.
 
 Sign this preview with your **existing** Moka release key for an in-place phone test:
 
 ```bash
 bash -n scripts/build-moka-uptodown-local.sh
 bash scripts/build-moka-uptodown-local.sh --local-preview
-adb install -r dist/local-test/Moka-Music-Player-4.0.0-beta06.4-standalone-preview-v45-local-test-signed.apk
+adb install -r dist/local-test/Moka-Music-Player-4.0.0-beta06.4-standalone-preview-v46-local-test-signed.apk
 ```
 
 The APK and checksum are placed in `dist/local-test/`. It retains the offline VPN-route preflight and local playback timing export. The obsolete cellular-only TCP lab probe has been removed. No Core IPC or private HTTP fallback is enabled.
@@ -55,7 +55,7 @@ It performs the following release gates, and refuses to produce an uploadable AP
 4. Runs Android SDK `apksigner verify --verbose --print-certs` on the resulting APK, verifying exactly one matching signing certificate.
 5. Rejects debuggable releases; packages the APK and its SHA-256 checksum in `dist/uptodown/`.
 
-**Current development source is versionCode 45 and remains a test preview.** The default store mode refuses its `preview` versionName. This branch never uploads to Uptodown or receives your private keystore.
+**Current development source is versionCode 46 and remains a test preview.** The default store mode refuses its `preview` versionName. This branch never uploads to Uptodown or receives your private keystore.
 
 ## For Uptodown
 
