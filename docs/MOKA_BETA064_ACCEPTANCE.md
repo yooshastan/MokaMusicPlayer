@@ -1,6 +1,6 @@
 # Moka Beta 6.4 standalone preview — acceptance
 
-Candidate: 4.0.0-beta06.4-standalone-preview (versionCode 45), package com.mokamusic.player. No Core IPC, grants, kernel hooks, or requirement for root. Keep private HTTP bound to a unique Android-recognized VPN; kernel-only route remains unsupported. The offline preflight is advisory and not egress proof.
+Candidate: 4.0.0-beta06.4-standalone-preview (versionCode 46), package com.mokamusic.player. No Core IPC, grants, kernel hooks, or requirement for root. Keep private HTTP bound to a unique Android-recognized VPN; kernel-only route remains unsupported. The offline preflight is advisory and not egress proof.
 
 ## Software checks
 - Exact-head CI: unit tests, debug APK, Android test APK compilation, release lint. Download only successful matching artifacts; compare SHA256SUMS.
@@ -12,7 +12,7 @@ Use Samsung A36 (standard/rootless) and Pixel 8a (enhanced environment); preserv
 1. Verify local FLAC/WAV, original network FLAC, WMA compatibility, DSP on/off, USB and Bluetooth, volume safety, gapless/track transitions, seeking, queue/shuffle, Android Auto.
 2. Verify HTTPS Navidrome independently on Wi-Fi and cellular; Tailscale HTTPS; private numeric HTTP via Android VPN (WireGuard/Tailscale/Wonhee Standard or Enhanced only if Android exposes an approved route). No automatic cleartext fallback on VPN loss, route ambiguity or kernel-only setup. Check independent network evidence, not the offline UI label.
 3. Change server/credentials after disconnect; confirm saved login, forget, cancellation and stream probe behavior; certificate refusal and unavailable VPN should fail immediately without redundant retries.
-4. Record at least five cold and five warm FLAC starts, seek latency, stall count/duration, album/library loads, and CPU/memory under same server/file/device/network/DSP conditions versus baseline. Use monotonic timing where available; report median and range. No performance claim before measurements. Export local playback snapshot only by explicit action; no song/server details. Timing does not establish actual route or kernel evidence.
+4. In Navidrome settings record Login check and First album page timing after reconnect, and Stream check timing after pressing the existing test button. These are end-to-end request durations, not throughput or FLAC first-audio time. Record at least five cold and five warm FLAC starts, seek latency, stall count/duration, album/library loads, and CPU/memory under same server/file/device/network/DSP conditions versus baseline. Use monotonic timing where available; report median and range. No performance claim before measurements. Export local playback snapshot only by explicit action; no song/server details. Timing does not establish actual route or kernel evidence.
 5. Toggle Wonhee Home/Exit assignments and repeat reconnect/loss cases; verify YS Hardening and AFWall+ behavior without changing policy. Rootless Moka must work with Core and Hardening absent. KPM excluded.
 6. Record each test as pass/fail/not run, sanitized evidence and regressions. Never infer device acceptance from CI.
 
