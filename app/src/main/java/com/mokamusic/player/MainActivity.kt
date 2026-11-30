@@ -1495,6 +1495,16 @@ private fun MoreScreen(state: MokaUiState, viewModel: MokaViewModel) {
         }
     }
 
+    val exportCoreSnapshot = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                    writer.write(viewModel.buildCoreSnapshot())
+                }
+            }.onFailure { CrashLogStore.nonFatal(context, "Export Core snapshot", it) }
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
@@ -1588,6 +1598,10 @@ private fun MoreScreen(state: MokaUiState, viewModel: MokaViewModel) {
                             Spacer(Modifier.width(8.dp))
                             Text("Export diagnostics")
                         }
+                        OutlinedButton(onClick = { exportCoreSnapshot.launch("moka-core.txt") }) {
+                            Text("Export local playback snapshot")
+                        }
+                        Text("Local playback timing only; no song or server details. No YS Core connection is used.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

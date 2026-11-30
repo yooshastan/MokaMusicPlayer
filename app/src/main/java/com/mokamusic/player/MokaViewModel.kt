@@ -838,6 +838,27 @@ class MokaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Explicit user export, coarse snapshot only; no track, route, account or URL. */
+    fun buildCoreSnapshot(): String {
+        val playback = runCatching {
+            val c = controller
+            when {
+                c == null || !c.isConnected -> "unknown"
+                c.playerError != null -> "error"
+                c.playbackState == Player.STATE_BUFFERING && c.playWhenReady -> "buffering"
+                c.isPlaying -> "playing"
+                c.playbackState == Player.STATE_READY && !c.playWhenReady -> "paused"
+                c.playbackState == Player.STATE_IDLE || c.playbackState == Player.STATE_ENDED -> "idle"
+                else -> "unknown"
+            }
+        }.getOrDefault("unknown")
+        val now = android.os.SystemClock.elapsedRealtime()
+        val (start, end) = com.mokamusic.player.playback.CoreRecentBuffering.snapshot(now)
+        return "schema=ys-core-app-v2\napp=moka\nwall_ms="+System.currentTimeMillis()+
+            "\nelapsed_ms="+now+"\nplayback="+playback+
+            "\nlast_buffer_start_ms="+start+"\nlast_buffer_end_ms="+end+"\n"
+    }
+
     fun buildDiagnostics(): String {
         val app = getApplication<Application>()
         val state = _uiState.value

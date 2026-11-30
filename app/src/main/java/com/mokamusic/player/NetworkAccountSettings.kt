@@ -5,6 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import com.mokamusic.player.network.PrivateNavidromeRoutePreflight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -15,6 +17,9 @@ import com.mokamusic.player.network.NetworkStreamQuality
 @Composable
 internal fun NetworkAccountSettings(state: NetworkLibraryState) {
     LaunchedEffect(state) { state.onScreenOpened() }
+    val context = LocalContext.current
+    var routeCheck by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.server) { routeCheck = null }
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(18.dp),
@@ -30,22 +35,40 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
             state.status?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall)
             }
+            state.connectionTiming?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+                Text("Local request duration, not proof of routing or playback speed.", style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedTextField(
                 value = state.server, onValueChange = state::updateServer,
-                enabled = state.client == null, singleLine = true,
+                enabled = state.client == null && !state.busy, singleLine = true,
                 label = { Text("Navidrome server URL") },
                 placeholder = { Text("https://your-server or http://192.168.1.5:4533") },
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedButton(
+                onClick = {
+                    // No network I/O: only inspect Android's current route inventory.
+                    routeCheck = PrivateNavidromeRoutePreflight
+                        .inspect(context, state.server).description
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Check protected Navidrome route (offline snapshot)")
+            }
+            routeCheck?.let { message ->
+                Text("$message Route availability may change; recheck before connecting.", style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedTextField(
                 value = state.username, onValueChange = state::updateUsername,
-                enabled = state.client == null, singleLine = true,
+                enabled = state.client == null && !state.busy, singleLine = true,
                 label = { Text("Navidrome username") },
                 modifier = Modifier.fillMaxWidth()
             )
             if (state.client == null) {
                 OutlinedTextField(
                     value = state.password, onValueChange = { state.password = it },
+                    enabled = !state.busy,
                     label = { Text("Password") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true, modifier = Modifier.fillMaxWidth()
@@ -56,6 +79,7 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
                         selected = state.streamQuality == option,
+                        enabled = !state.busy,
                         onClick = { state.updateStreamQuality(option) }
                     )
                     Text(option.label)
@@ -70,6 +94,7 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = state.rememberLogin,
+                    enabled = !state.busy,
                     onCheckedChange = state::updateRememberLogin
                 )
                 Text("Remember login securely on this device")
@@ -110,8 +135,10 @@ internal fun NetworkAccountSettings(state: NetworkLibraryState) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Forget server and saved login") }
             Text(
-                "Wonhee mode: connect the phone to Wonhee VPN first, then enter " +
-                    "the server's numeric private IP:port (e.g. http://10.0.0.169:4533). " +
+                "Wonhee mode: Moka currently requires an Android-recognized VPN route " +
+                    "for private HTTP, not just a root-managed WireGuard interface. " +
+                    "Enter " +
+                    "the server's numeric private IP:port (e.g. http://192.168.1.5:4533). " +
                     "Private HTTP accepts custom RFC1918 IPv4, Tailscale-range IPv4, " +
                     "and ULA IPv6 addresses only when Android exposes a unique VPN route; otherwise " +
                     "the connection is blocked without Wi-Fi/cellular fallback. " +
