@@ -2,7 +2,7 @@ name: Moka Beta 6.4 protected TCP probe preview
 
 on:
   push:
-    branches: [beta061-network-duplicate-safety, master, feature/ys-core-030-diagnostics, feature/ys-core-040-activity]
+    branches: [beta061-network-duplicate-safety, master, feature/ys-core-030-diagnostics]
   pull_request:
     branches: [master]
   workflow_dispatch:
